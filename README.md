@@ -14,10 +14,10 @@ WhatsApp no tiene GIF con sonido (sus «GIF» son MP4 mudos), así que el result
 2. **Audio**
    - **🎵 Subir audio** (MP3, M4A, OGG/Opus como las notas de voz de WhatsApp, WAV… o un video, del que se toma el sonido), **🎙️ Grabar** con el micrófono o **🎬 Sonido del video** elegido en el paso 1.
    - **Recortar**: arrastrar las asas de la forma de onda (o el tramo entero), los campos Inicio y Fin con ±0,1 s, **🔍 Acercar** para afinar y **▶ Escuchar** el tramo con la vista previa sincronizada. Máximo 60 s.
-   - **⚙ Opciones**: volumen (0–200 %), velocidad (0,5× a 2×, la voz mantiene su tono: a 2× un tramo de 20 s dura 10 s en el video), fundidos al empezar y al terminar, duración (lo que dura el audio o una vuelta del GIF), forma (original o cuadrado), fondo de lo transparente (negro o blanco), zoom lento en una foto, y en las secuencias el tiempo por imagen y el paso entre imágenes (fundido o corte).
+   - **⚙ Opciones**: volumen (0–200 %), velocidad (0,5× a 2×, la voz mantiene su tono: a 2× un tramo de 20 s dura 10 s en el video), fundidos al empezar y al terminar, duración (lo que dura el audio o una vuelta del GIF), forma (cuadrado de 512 × 512, la inicial, o como el original), fondo de lo transparente (negro o blanco), zoom lento en una foto, y en las secuencias el tiempo por imagen y el paso entre imágenes (fundido o corte).
 3. **Enviar**: se crea el video y **💬 Compartir en WhatsApp** abre el menú «Compartir» del teléfono. En el computador se descarga y se adjunta en WhatsApp Web.
 
-- **⚙ Configuración**: tema oscuro (negro AMOLED) o claro, calidad (Ligera 480 px o Normal 720 px) e **📲 Instalar como app**. Instalada, aparece en el menú «Compartir» de otras apps: compartes un GIF, una foto, un audio o un enlace de GIPHY o Tenor y se abre aquí.
+- **⚙ Configuración**: tema oscuro (negro AMOLED) o claro, calidad (Ligera 480 px o Normal 720 px; el cuadrado mide 512 × 512 en las dos) e **📲 Instalar como app**. Instalada, aparece en el menú «Compartir» de otras apps: compartes un GIF, una foto, un audio o un enlace de GIPHY o Tenor y se abre aquí.
 
 ## Técnica
 

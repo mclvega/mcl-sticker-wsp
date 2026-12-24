@@ -36,6 +36,8 @@ export const CALIDADES: Record<Calidad, { nombre: string; lado: number; crf: num
   normal: { nombre: 'Normal (720 px)', lado: 720, crf: 24, audio: '128k', preset: 'veryfast' },
 };
 
+/** Lado del video cuadrado (medida de sticker), igual en las dos calidades. */
+export const LADO_CUADRADO = 512;
 export const FPS = 25;
 /** Duración del fundido entre imágenes de una secuencia. */
 export const FUNDIDO_SECUENCIA = 0.5;
@@ -182,11 +184,12 @@ export function duracionGif(b: Uint8Array): number | null {
 const par = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 
 /**
- * Tamaño del video: cuadrado `lado × lado`, o con la forma del primer archivo y su lado mayor en `lado`.
+ * Tamaño del video: cuadrado de `LADO_CUADRADO`, o con la forma del primer archivo y su lado mayor en `lado`.
  * Siempre en números pares (lo exige H.264 con yuv420p).
  */
 export function tamanoSalida(ancho: number, alto: number, lado: number, ajuste: OpcionesEdicion['ajuste']): { ancho: number; alto: number } {
-  if (ajuste === 'cuadrado' || !(ancho > 0) || !(alto > 0)) return { ancho: par(lado), alto: par(lado) };
+  if (ajuste === 'cuadrado') return { ancho: LADO_CUADRADO, alto: LADO_CUADRADO };
+  if (!(ancho > 0) || !(alto > 0)) return { ancho: par(lado), alto: par(lado) };
   return ancho >= alto ? { ancho: par(lado), alto: par((lado * alto) / ancho) } : { ancho: par((lado * ancho) / alto), alto: par(lado) };
 }
 

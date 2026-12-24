@@ -1,5 +1,5 @@
 import { app } from '../app';
-import { CALIDADES } from '../core/visual';
+import { CALIDADES, LADO_CUADRADO } from '../core/visual';
 import { compartir, descargar, puedeCompartir, URL_WHATSAPP_WEB } from '../media/compartir';
 import { cancelar, ErrorCancelado, exportar } from '../media/ffmpeg';
 import { mostrarCarga } from './carga';
@@ -105,7 +105,7 @@ export function pantallaResultado(raiz: HTMLElement): void | (() => void) {
       'section',
       { class: 'seccion' },
       h('div', { class: 'video-caja' }, video),
-      h('p', { class: 'ayuda-texto centrado', text: `MP4 · ${String(r.duracion).replace('.', ',')} s · ${formatearPeso(r.archivo.size)} · ${CALIDADES[app.preferencias.calidad].nombre}` }),
+      h('p', { class: 'ayuda-texto centrado', text: `MP4 · ${String(r.duracion).replace('.', ',')} s · ${formatearPeso(r.archivo.size)} · ${app.proyecto.opciones.ajuste === 'cuadrado' ? `${LADO_CUADRADO} × ${LADO_CUADRADO} px` : CALIDADES[app.preferencias.calidad].nombre}` }),
       sePuedeCompartir
         ? enviar
         : h(

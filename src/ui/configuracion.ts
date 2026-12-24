@@ -70,7 +70,7 @@ export function pantallaConfiguracion(raiz: HTMLElement): void {
           guardar();
           app.descartarResultado();
         }),
-        h('p', { class: 'ayuda-texto', text: 'Ligera crea el video más rápido y pesa menos; úsala si tu teléfono se demora mucho.' }),
+        h('p', { class: 'ayuda-texto', text: 'Ligera crea el video más rápido y pesa menos; úsala si tu teléfono se demora mucho. El video cuadrado mide 512 × 512 px en las dos.' }),
       ),
       opcionesInstalar(),
       h(

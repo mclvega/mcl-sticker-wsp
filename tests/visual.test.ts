@@ -93,7 +93,8 @@ describe('tamanoSalida', () => {
     expect(tamanoSalida(500, 281, 720, 'original')).toEqual({ ancho: 720, alto: 404 });
   });
   it('cuadrado', () => {
-    expect(tamanoSalida(160, 120, 480, 'cuadrado')).toEqual({ ancho: 480, alto: 480 });
+    expect(tamanoSalida(160, 120, 480, 'cuadrado')).toEqual({ ancho: 512, alto: 512 });
+    expect(tamanoSalida(160, 120, 720, 'cuadrado')).toEqual({ ancho: 512, alto: 512 });
   });
   it('sin medidas: cuadrado', () => {
     expect(tamanoSalida(0, 0, 480, 'original')).toEqual({ ancho: 480, alto: 480 });
@@ -155,7 +156,9 @@ describe('argsExportar', () => {
     expect(a[a.indexOf('-t', 6) + 1]).toBe('5');
     expect(a.at(-1)).toBe('salida.mp4');
     expect(a.join(' ')).toContain('+faststart');
-    expect(a.join(' ')).toContain('scale=720:540');
+    expect(a.join(' ')).toContain('scale=512:512');
+    const original = argsExportar({ ...base, visuales: [g], opciones: { ...base.opciones, ajuste: 'original' } });
+    expect(original.join(' ')).toContain('scale=720:540');
   });
 
   it('WebP animado usa -ignore_loop 0 (no -stream_loop)', () => {

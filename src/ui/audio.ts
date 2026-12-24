@@ -351,7 +351,7 @@ function panelOpciones(alCambiar: () => void): HTMLElement {
       animado || (secuencia && o.segundosPorImagen > 0)
         ? selector<OpcionesEdicion['duracionSegun']>('Duración del video', o.duracionSegun, [['audio', 'Lo que dura el audio (el GIF se repite)'], ['visual', animado ? 'Una vuelta del GIF' : 'Una pasada por las imágenes']], (v) => cambiar({ duracionSegun: v }))
         : null,
-      selector<OpcionesEdicion['ajuste']>('Forma', o.ajuste, [['original', 'Como el original'], ['cuadrado', 'Cuadrado (recortar)']], (v) => cambiar({ ajuste: v }, true)),
+      selector<OpcionesEdicion['ajuste']>('Forma', o.ajuste, [['cuadrado', 'Cuadrado 512 × 512 (recortar)'], ['original', 'Como el original']], (v) => cambiar({ ajuste: v }, true)),
       selector<OpcionesEdicion['fondo']>('Fondo de lo transparente', o.fondo, [['negro', 'Negro'], ['blanco', 'Blanco']], (v) => cambiar({ fondo: v }, true)),
       unaFoto ? selector('Movimiento de la foto', o.zoom ? 1 : 0, [[1, 'Zoom lento'], [0, 'Quieta']], (v) => cambiar({ zoom: v === 1 })) : null,
       secuencia

@@ -64,7 +64,7 @@ function sondear(c: { core: Core; log: string[] }, archivo: string) {
 }
 
 const pedido = (visuales: EntradaVisual[], cambios: Partial<OpcionesEdicion> = {}, recorte = { inicio: 1, fin: 5 }) =>
-  argsExportar({ visuales, audio: 'audio.mp3', recorte, opciones: { ...opcionesPorDefecto(), ...cambios }, calidad: 'ligera', salida: 'salida.mp4' });
+  argsExportar({ visuales, audio: 'audio.mp3', recorte, opciones: { ...opcionesPorDefecto(), ajuste: 'original', ...cambios }, calidad: 'ligera', salida: 'salida.mp4' });
 
 // describe.skipIf() de vitest 5 pierde el `this` del método: se elige entre describe y describe.skip.
 function pruebas() {
@@ -92,10 +92,10 @@ function pruebas() {
   const casos: [string, () => string[], number, [number, number]][] = [
     ['GIF en bucle durante el audio', () => pedido([gif]), 4, [480, 360]],
     ['GIF «según el GIF» (1 vuelta)', () => pedido([gif], { duracionSegun: 'visual' }), 1, [480, 360]],
-    ['WebP animado, cuadrado, fondo blanco', () => pedido([webp], { ajuste: 'cuadrado', fondo: 'blanco' }), 4, [480, 480]],
+    ['WebP animado, cuadrado, fondo blanco', () => pedido([webp], { ajuste: 'cuadrado', fondo: 'blanco' }), 4, [512, 512]],
     ['Foto con zoom lento y fundidos', () => pedido([foto], { fundidoEntrada: 1, fundidoSalida: 1, volumen: 150 }), 4, [480, 360]],
     ['Sticker PNG sin zoom', () => pedido([sticker], { zoom: false }), 4, [240, 480]],
-    ['Video con su propio audio', () => argsExportar({ visuales: [clip], audio: 'clip.mp4', recorte: { inicio: 0, fin: 2 }, opciones: opcionesPorDefecto(), calidad: 'ligera', salida: 'salida.mp4' }), 2, [480, 480]],
+    ['Video con su propio audio', () => argsExportar({ visuales: [clip], audio: 'clip.mp4', recorte: { inicio: 0, fin: 2 }, opciones: opcionesPorDefecto(), calidad: 'ligera', salida: 'salida.mp4' }), 2, [512, 512]],
     ['Secuencia repartida con fundido', () => pedido([foto, sticker, gif]), 4, [480, 360]],
     ['Secuencia de 1,5 s por imagen, con corte, repetida', () => pedido([foto, sticker], { segundosPorImagen: 1.5, transicion: 'corte' }), 4, [480, 360]],
     ['Audio a 2× (8 s de audio → 4 s)', () => pedido([gif], { velocidad: 2 }, { inicio: 1, fin: 9 }), 4, [480, 360]],
