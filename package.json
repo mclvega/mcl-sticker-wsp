@@ -1,0 +1,25 @@
+{
+  "name": "mcl-sticker-wsp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "GIF con audio para WhatsApp: sube, pega o busca un GIF (o fotos), ponle un audio recortado y compártelo directo.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ffmpeg/core": "^0.13.0",
+    "@ffmpeg/ffmpeg": "^0.13.0",
+    "@ffmpeg/util": "^0.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.4"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Sticker WSP: netlify dev (con búsqueda en GIPHY)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "netlify dev --port 4310",
+      "cwd": "${workspaceFolder}",
+      "serverReadyAction": {
+        "pattern": "localhost:(\\d+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
+    }
+  ]
+}
