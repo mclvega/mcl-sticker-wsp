@@ -26,6 +26,7 @@ const RETARDO_MS = 150;
 const pila: Estado[] = [];
 let capa: HTMLElement | null = null;
 let temporizador = 0;
+let cancelarPintado: (() => void) | undefined;
 
 function pintar(): void {
   const e = pila[pila.length - 1];
@@ -61,13 +62,19 @@ function pintar(): void {
   } else {
     const pct = Math.round(Math.max(0, Math.min(1, e.fraccion)) * 100);
     pista.classList.remove('indeterminada');
+    // Al empezar una etapa nueva (la barra vuelve atrás) no se anima: así coincide con el porcentaje.
+    const anterior = Number.parseFloat(barra.style.width) || 0;
+    barra.style.transition = pct < anterior ? 'none' : '';
     barra.style.width = `${pct}%`;
     porcentaje.textContent = `${pct} %`;
     pista.setAttribute('aria-valuenow', String(pct));
   }
   capa.querySelector('.carga-ayuda')!.textContent = e.ayuda ?? '';
-  const zonaCancelar = capa.querySelector<HTMLElement>('.carga-cancelar')!;
-  zonaCancelar.replaceChildren(e.cancelar ? boton('Cancelar', e.cancelar, { icono: '✕', variante: 'secundario' }) : '');
+  // El botón se crea solo cuando cambia la carga visible (rehacerlo en cada avance hacía fallar los toques).
+  if (cancelarPintado !== e.cancelar) {
+    cancelarPintado = e.cancelar;
+    capa.querySelector('.carga-cancelar')!.replaceChildren(e.cancelar ? boton('Cancelar', e.cancelar, { icono: '✕', variante: 'secundario' }) : '');
+  }
 }
 
 function quitar(): void {
@@ -75,6 +82,7 @@ function quitar(): void {
   temporizador = 0;
   capa?.remove();
   capa = null;
+  cancelarPintado = undefined;
   document.body.classList.remove('cargando');
   document.getElementById('app')?.removeAttribute('aria-busy');
 }

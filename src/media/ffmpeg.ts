@@ -94,13 +94,20 @@ function tiempoEnLog(linea: string): number | null {
 /** Corre ffmpeg y lanza un error con las últimas líneas del log si falla. */
 async function correr(ff: FFmpeg, args: string[], duracion: number, alProgreso?: AlProgreso): Promise<void> {
   const log: string[] = [];
+  const avanzar = (t: number) => {
+    if (duracion > 0 && t >= 0) alProgreso?.(Math.min(0.99, t / duracion), 'Creando el video…');
+  };
   const alLog = ({ message }: { message: string }) => {
     log.push(message);
     if (log.length > 60) log.shift();
     const t = tiempoEnLog(message);
-    if (t !== null && duracion > 0) alProgreso?.(Math.min(0.99, t / duracion), 'Creando el video…');
+    if (t !== null) avanzar(t);
   };
+  // El core 0.13 no escribe «time=» en el log mientras trabaja: el avance llega por este evento,
+  // con `time` en microsegundos del video ya creado (su `progress` no sirve con entradas en bucle).
+  const alProgresar = ({ time }: { time: number }) => avanzar(time / 1e6);
   ff.on('log', alLog);
+  ff.on('progress', alProgresar);
   try {
     const codigo = await ff.exec(args);
     if (codigo !== 0) {
@@ -109,6 +116,7 @@ async function correr(ff: FFmpeg, args: string[], duracion: number, alProgreso?:
     }
   } finally {
     ff.off('log', alLog);
+    ff.off('progress', alProgresar);
   }
 }
 
