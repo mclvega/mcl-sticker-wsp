@@ -130,24 +130,40 @@ function panelBuscar(): HTMLElement {
     value: busqueda.texto,
   }) as HTMLInputElement;
 
-  const pintar = () => {
-    grilla.replaceChildren(
-      ...busqueda.resultados.map((g) =>
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'celda-gif',
-            title: g.titulo,
-            'aria-label': g.titulo || 'GIF',
-            style: { aspectRatio: `${g.vistaAncho} / ${g.vistaAlto}` },
-            onclick: () => void elegir(g),
-          },
-          h('img', { src: g.vista, alt: '', loading: 'lazy', width: String(g.vistaAncho), height: String(g.vistaAlto) }),
-        ),
-      ),
+  /*
+   * Columnas fijas: cada GIF va al final de la columna más corta. Así, al «Cargar más»,
+   * los nuevos aparecen abajo y los que ya estaban no se mueven (con CSS columns se reordenaban).
+   */
+  let columnas: HTMLElement[] = [];
+  let altos: number[] = [];
+  const celda = (g: ResultadoGif) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'celda-gif',
+        title: g.titulo,
+        'aria-label': g.titulo || 'GIF',
+        style: { aspectRatio: `${g.vistaAncho} / ${g.vistaAlto}` },
+        onclick: () => void elegir(g),
+      },
+      h('img', { src: g.vista, alt: '', loading: 'lazy', width: String(g.vistaAncho), height: String(g.vistaAlto) }),
     );
+  const agregarCeldas = (lista: ResultadoGif[]) => {
+    for (const g of lista) {
+      const i = altos.indexOf(Math.min(...altos));
+      columnas[i].append(celda(g));
+      altos[i] += g.vistaAlto / g.vistaAncho;
+    }
     masBtn.style.display = busqueda.siguiente !== null ? '' : 'none';
+  };
+  /** Vacía la cuadrícula y vuelve a poner todos los resultados (búsqueda nueva o volver a la pestaña). */
+  const pintar = () => {
+    const n = window.innerWidth < 380 ? 2 : 3;
+    columnas = Array.from({ length: n }, () => h('div', { class: 'columna-gif' }));
+    altos = new Array<number>(n).fill(0);
+    grilla.replaceChildren(...columnas);
+    agregarCeldas(busqueda.resultados);
   };
 
   let pidiendo = false;
@@ -161,7 +177,9 @@ function panelBuscar(): HTMLElement {
       busqueda.siguiente = pagina.siguiente;
       busqueda.cargada = true;
       estado.textContent = busqueda.resultados.length ? (busqueda.texto ? '' : '🔥 Tendencias') : 'No se encontró nada. Prueba con otra palabra.';
-      pintar();
+      // «Cargar más» solo agrega abajo; una búsqueda nueva empieza la cuadrícula de cero.
+      if (mas) agregarCeldas(pagina.resultados);
+      else pintar();
     } catch (e) {
       estado.textContent = e instanceof Error ? e.message : 'No se pudo buscar.';
     } finally {
