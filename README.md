@@ -22,6 +22,7 @@ WhatsApp no tiene GIF con sonido (sus «GIF» son MP4 mudos), así que el result
 ## Técnica
 
 - Vite + TypeScript estricto, sin framework (patrón de `proyectos/netlify` y `calendario_iglesia`).
+- **Pantalla de carga** (`src/ui/carga.ts`): cubre la app en cada espera (cargar archivos, descargar un GIF, leer el audio, abrir lo compartido y crear el video). Muestra barra y porcentaje cuando se conoce el avance, y la creación del video tiene botón **Cancelar**, que detiene el worker de ffmpeg. La búsqueda solo usa una animación de giro pequeña. El avance de ffmpeg se lee del evento `progress` (`time` en µs), porque el core 0.13 no escribe `time=` en el log.
 - **Solo online**: no hay modo sin conexión. `public/sw.js` es un service worker mínimo que solo recibe lo compartido desde otras apps (`share_target` del manifiesto).
 - **ffmpeg.wasm** (`@ffmpeg/ffmpeg` + `@ffmpeg/core` 0.13, FFmpeg 9, un solo hilo) alojado en el propio sitio. Todo el procesado ocurre en el navegador y los archivos no se suben. El motor (~35 MB) se descarga con barra de progreso al crear el primer video y queda en la caché del navegador.
 - Lógica pura y testeable en `src/core/`:
