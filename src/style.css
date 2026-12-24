@@ -755,22 +755,87 @@ select {
   max-height: 60vh;
 }
 
-.progreso {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border: 2px solid var(--borde);
-  border-radius: var(--radio);
-  background: var(--tarjeta);
+/* ---------- Pantalla de carga (src/ui/carga.ts) ---------- */
+
+/* Mientras carga no se puede mover el fondo. */
+body.cargando {
+  overflow: hidden;
 }
 
-.progreso-texto {
-  font-weight: 700;
+.carga {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--fondo) 94%, transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  animation: aparecer 0.2s ease-out;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+.carga-caja {
+  width: min(100%, 380px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.carga-giro {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 6px solid var(--borde);
+  border-top-color: var(--whatsapp);
+  animation: girar 0.9s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.carga-texto {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.carga-porcentaje {
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--primario);
+  min-height: 1.2em;
+}
+
+.carga-porcentaje:empty {
+  display: none;
+}
+
+.carga-ayuda:empty,
+.carga-cancelar:empty {
+  display: none;
+}
+
+.carga-cancelar .btn {
+  min-width: 160px;
 }
 
 .progreso-pista {
-  height: 14px;
+  position: relative;
+  width: 100%;
+  height: 12px;
   border-radius: 999px;
   background: var(--borde);
   overflow: hidden;
@@ -779,8 +844,44 @@ select {
 .progreso-barra {
   height: 100%;
   width: 0;
-  background: var(--primario);
+  background: var(--whatsapp);
   transition: width 0.2s;
+}
+
+/* Sin avance conocido: un tramo que va y viene. */
+.progreso-pista.indeterminada .progreso-barra {
+  position: absolute;
+  width: 35%;
+  animation: vaiven 1.2s ease-in-out infinite;
+}
+
+@keyframes vaiven {
+  from {
+    left: -35%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+/* Giro pequeño para la búsqueda (no tapa el teclado). */
+.giro-chico {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  border-radius: 50%;
+  border: 2px solid var(--borde);
+  border-top-color: var(--primario);
+  animation: girar 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carga-giro,
+  .giro-chico,
+  .progreso-pista.indeterminada .progreso-barra {
+    animation-duration: 3s;
+  }
 }
 
 /* ---------- Barra inferior fija ---------- */

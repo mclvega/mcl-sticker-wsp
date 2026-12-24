@@ -78,19 +78,3 @@ export function formatearPeso(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 }
-
-/** Tarjeta de espera con barra de progreso. */
-export function tarjetaProgreso(): { el: HTMLElement; actualizar: (fraccion: number, texto: string) => void } {
-  const texto = h('p', { class: 'progreso-texto', 'aria-live': 'polite', text: 'Preparando…' });
-  const barra = h('div', { class: 'progreso-barra' });
-  const el = h('div', { class: 'progreso' }, texto, h('div', { class: 'progreso-pista', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' }, barra));
-  return {
-    el,
-    actualizar: (fraccion, t) => {
-      texto.textContent = t;
-      const pct = Math.round(Math.max(0, Math.min(1, fraccion)) * 100);
-      barra.style.width = `${pct}%`;
-      barra.parentElement!.setAttribute('aria-valuenow', String(pct));
-    },
-  };
-}

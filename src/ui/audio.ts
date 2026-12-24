@@ -17,7 +17,8 @@ import {
 import { duracionVisual, extension, type EntradaVisual } from '../core/visual';
 import { decodificar, escucharTramo, grabar, mono, puedeGrabar, tieneSonido, type Reproduccion } from '../media/audio';
 import { tipoDe } from '../media/visual';
-import { barraInferior, cabecera, tarjetaProgreso, vistaVisual } from './comun';
+import { conCarga } from './carga';
+import { barraInferior, cabecera, vistaVisual } from './comun';
 import { abrirModal, avisar, boton, h } from './dom';
 
 /*
@@ -79,14 +80,7 @@ async function usarAudio(archivo: Blob, nombre: string, origen: OrigenAudio, pro
 
 /** Mientras se decodifica (o se descarga el motor para audios raros) se muestra una espera. */
 async function conEspera(tarea: (progreso: (f: number, t: string) => void) => Promise<boolean>): Promise<void> {
-  const espera = tarjetaProgreso();
-  espera.actualizar(0, 'Leyendo el audio…');
-  const modal = abrirModal({ titulo: '🎵 Un momento', contenido: espera.el, cerrable: false });
-  try {
-    await tarea(espera.actualizar);
-  } finally {
-    modal.cerrar();
-  }
+  await conCarga('Leyendo el audio…', (carga) => tarea((f, t) => carga.actualizar(f, t)));
   app.refrescar();
 }
 

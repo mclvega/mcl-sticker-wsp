@@ -2,6 +2,7 @@ import { app, type Visual } from '../app';
 import { enlacePegado, type PaginaGif, type ResultadoGif, type TipoBusqueda } from '../core/giphy';
 import { cargarVisual, descargarDeInternet, ErrorArchivo, esVisual, tipoDe } from '../media/visual';
 import { barraInferior, cabecera, vistaVisual } from './comun';
+import { conCarga, mostrarCarga } from './carga';
 import { avisar, boton, h } from './dom';
 
 /*
@@ -35,17 +36,23 @@ export async function usarArchivos(archivos: { archivo: Blob; nombre: string }[]
   }
   if (cargando) return false;
   cargando = true;
-  avisar(validos.length > 1 ? `Cargando ${validos.length} archivos…` : 'Cargando…', 1500);
+  const varios = validos.length > 1;
+  const carga = mostrarCarga(varios ? `Cargando 1 de ${validos.length}…` : 'Cargando…', { fraccion: varios ? 0 : null });
   const nuevos: Visual[] = [];
   let error = '';
-  for (const a of validos) {
-    try {
-      nuevos.push(await cargarVisual(a.archivo, a.nombre));
-    } catch (e) {
-      error = e instanceof ErrorArchivo ? e.message : 'No se pudo abrir uno de los archivos.';
+  try {
+    for (const [i, a] of validos.entries()) {
+      if (varios) carga.actualizar(i / validos.length, `Cargando ${i + 1} de ${validos.length}…`);
+      try {
+        nuevos.push(await cargarVisual(a.archivo, a.nombre));
+      } catch (e) {
+        error = e instanceof ErrorArchivo ? e.message : 'No se pudo abrir uno de los archivos.';
+      }
     }
+  } finally {
+    cargando = false;
+    carga.cerrar();
   }
-  cargando = false;
   if (error) avisar(error, 4000);
   if (!nuevos.length) return false;
   app.descartarResultado();
@@ -66,10 +73,8 @@ async function usarEnlace(texto: string): Promise<boolean> {
     avisar('Pega un enlace de GIPHY o Tenor, o una imagen copiada.', 3500);
     return false;
   }
-  avisar('Descargando…', 1500);
   try {
-    const a = await descargarDeInternet(url, 'pegado');
-    return usarArchivos([a], app.proyecto.visuales.length > 1);
+    return await conCarga('Descargando el GIF…', async () => usarArchivos([await descargarDeInternet(url, 'pegado')], app.proyecto.visuales.length > 1));
   } catch (e) {
     avisar(e instanceof ErrorArchivo ? e.message : 'No se pudo descargar.', 4000);
     return false;
@@ -170,7 +175,13 @@ function panelBuscar(): HTMLElement {
   const cargar = async (mas = false) => {
     if (pidiendo) return;
     pidiendo = true;
-    estado.textContent = mas ? 'Cargando más…' : 'Buscando…';
+    // La búsqueda no usa la pantalla de carga (taparía el teclado en cada letra): solo un giro pequeño.
+    if (mas) {
+      masBtn.disabled = true;
+      masBtn.querySelector('.btn-texto')!.replaceChildren(h('span', { class: 'giro-chico', 'aria-hidden': 'true' }), ' Cargando más…');
+    } else {
+      estado.replaceChildren(h('span', { class: 'giro-chico', 'aria-hidden': 'true' }), ' Buscando…');
+    }
     try {
       const pagina = await buscar(mas ? (busqueda.siguiente ?? 0) : 0);
       busqueda.resultados = mas ? [...busqueda.resultados, ...pagina.resultados] : pagina.resultados;
@@ -184,14 +195,15 @@ function panelBuscar(): HTMLElement {
       estado.textContent = e instanceof Error ? e.message : 'No se pudo buscar.';
     } finally {
       pidiendo = false;
+      masBtn.disabled = false;
+      masBtn.querySelector('.btn-texto')!.textContent = 'Cargar más';
     }
   };
 
   const elegir = async (g: ResultadoGif) => {
-    avisar('Descargando…', 1500);
     try {
-      const a = await descargarDeInternet(g.descarga, g.id);
-      if (await usarArchivos([a], app.proyecto.visuales.length > 1)) window.scrollTo({ top: 0, behavior: 'smooth' });
+      const listo = await conCarga('Descargando el GIF…', async () => usarArchivos([await descargarDeInternet(g.descarga, g.id)], app.proyecto.visuales.length > 1));
+      if (listo) window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
       avisar(e instanceof ErrorArchivo ? e.message : 'No se pudo descargar.', 4000);
     }

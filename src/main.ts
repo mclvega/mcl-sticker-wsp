@@ -4,6 +4,7 @@ import { app } from './app';
 import { aplicarPreferencias } from './storage';
 import { pantallaAudio, usarAudio } from './ui/audio';
 import { pantallaConfiguracion } from './ui/configuracion';
+import { conCarga } from './ui/carga';
 import { avisar } from './ui/dom';
 import { pantallaGif, usarArchivos } from './ui/gif';
 import { pantallaResultado } from './ui/resultado';
@@ -68,7 +69,7 @@ async function tomarCompartidos(): Promise<void> {
 
 if (new URLSearchParams(location.search).has('compartido')) {
   history.replaceState(null, '', '/');
-  void tomarCompartidos();
+  void conCarga('Abriendo lo compartido…', () => tomarCompartidos()).catch(() => avisar('No se pudo abrir lo compartido.', 4000));
 }
 
 // Service worker mínimo: solo recibe lo compartido desde otras apps (la app no funciona sin conexión).

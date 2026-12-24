@@ -15,7 +15,17 @@ import type { Proyecto } from '../app';
 export type AlProgreso = (fraccion: number, texto: string) => void;
 
 let motor: Promise<FFmpeg> | null = null;
+/** El motor ya cargado (para poder detenerlo con cancelar()). */
+let instancia: FFmpeg | null = null;
+let cancelado = false;
 let ocupado: Promise<unknown> = Promise.resolve();
+
+/** Error que lanza exportar() cuando el usuario pulsa «Cancelar». */
+export class ErrorCancelado extends Error {
+  constructor() {
+    super('Cancelado');
+  }
+}
 
 /** Descarga el .wasm leyendo el avance (así se puede mostrar), y lo deja en la caché del navegador. */
 async function descargarWasm(alProgreso?: AlProgreso): Promise<string> {
@@ -44,12 +54,24 @@ export function cargarMotor(alProgreso?: AlProgreso): Promise<FFmpeg> {
     alProgreso?.(1, 'Iniciando el motor de video…');
     await ff.load({ coreURL, wasmURL: wasm });
     URL.revokeObjectURL(wasm);
+    instancia = ff;
     return ff;
   })().catch((e: unknown) => {
     motor = null;
     throw e;
   });
   return motor;
+}
+
+/**
+ * Detiene al instante lo que esté haciendo el motor (termina su worker). La próxima vez se carga
+ * de nuevo, ya sin descargarlo: el .wasm queda en la caché del navegador.
+ */
+export function cancelar(): void {
+  cancelado = true;
+  instancia?.terminate();
+  instancia = null;
+  motor = null;
 }
 
 export const motorCargado = () => motor !== null;
@@ -76,7 +98,7 @@ async function correr(ff: FFmpeg, args: string[], duracion: number, alProgreso?:
     log.push(message);
     if (log.length > 60) log.shift();
     const t = tiempoEnLog(message);
-    if (t !== null && duracion > 0) alProgreso?.(Math.min(0.99, t / duracion), `Creando el video… ${Math.round(Math.min(100, (t / duracion) * 100))} %`);
+    if (t !== null && duracion > 0) alProgreso?.(Math.min(0.99, t / duracion), 'Creando el video…');
   };
   ff.on('log', alLog);
   try {
@@ -111,32 +133,45 @@ export function convertirAWav(archivo: Blob, extension: string, alProgreso?: AlP
 export function exportar(p: Proyecto, calidad: Calidad, alProgreso?: AlProgreso): Promise<{ archivo: File; duracion: number }> {
   return enCola(async () => {
     if (!p.visuales.length || !p.audio) throw new Error('Falta el GIF o el audio');
-    const ff = await cargarMotor(alProgreso);
-    alProgreso?.(0, 'Creando el video…');
-    const escritos: string[] = [];
-    const escribir = async (nombre: string, b: Blob) => {
-      await ff.writeFile(nombre, await bytes(b));
-      escritos.push(nombre);
-    };
+    cancelado = false;
     try {
-      const visuales: EntradaVisual[] = [];
-      for (const [i, v] of p.visuales.entries()) {
-        const nombre = `v${i}.${v.extension}`;
-        await escribir(nombre, v.archivo);
-        visuales.push({ archivo: nombre, tipo: v.tipo, ancho: v.ancho, alto: v.alto, duracion: v.duracion });
-      }
-      const audio = `audio.${p.audio.extension}`;
-      await escribir(audio, p.audio.archivo);
-      const salida = 'salida.mp4';
-      const duracion = duracionFinal(p.recorte, p.opciones, duracionVisual(visuales, p.opciones));
-      await correr(ff, argsExportar({ visuales, audio, recorte: p.recorte, opciones: p.opciones, calidad, salida }), duracion, alProgreso);
-      escritos.push(salida);
-      const datos = (await ff.readFile(salida)) as Uint8Array;
-      const fecha = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-      alProgreso?.(1, '¡Listo!');
-      return { archivo: new File([datos as BlobPart], `gif-audio-${fecha}.mp4`, { type: 'video/mp4' }), duracion };
-    } finally {
-      for (const nombre of escritos) await ff.deleteFile(nombre).catch(() => undefined);
+      return await exportarCon(p, calidad, alProgreso);
+    } catch (e) {
+      if (cancelado) throw new ErrorCancelado();
+      throw e;
     }
   });
+}
+
+async function exportarCon(p: Proyecto, calidad: Calidad, alProgreso?: AlProgreso): Promise<{ archivo: File; duracion: number }> {
+  const audioElegido = p.audio!;
+  const ff = await cargarMotor(alProgreso);
+  if (cancelado) throw new ErrorCancelado();
+  alProgreso?.(0, 'Creando el video…');
+  const escritos: string[] = [];
+  const escribir = async (nombre: string, b: Blob) => {
+    await ff.writeFile(nombre, await bytes(b));
+    escritos.push(nombre);
+  };
+  try {
+    const visuales: EntradaVisual[] = [];
+    for (const [i, v] of p.visuales.entries()) {
+      const nombre = `v${i}.${v.extension}`;
+      await escribir(nombre, v.archivo);
+      visuales.push({ archivo: nombre, tipo: v.tipo, ancho: v.ancho, alto: v.alto, duracion: v.duracion });
+    }
+    const audio = `audio.${audioElegido.extension}`;
+    await escribir(audio, audioElegido.archivo);
+    const salida = 'salida.mp4';
+    const duracion = duracionFinal(p.recorte, p.opciones, duracionVisual(visuales, p.opciones));
+    await correr(ff, argsExportar({ visuales, audio, recorte: p.recorte, opciones: p.opciones, calidad, salida }), duracion, alProgreso);
+    escritos.push(salida);
+    const datos = (await ff.readFile(salida)) as Uint8Array;
+    const fecha = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+    alProgreso?.(1, '¡Listo!');
+    return { archivo: new File([datos as BlobPart], `gif-audio-${fecha}.mp4`, { type: 'video/mp4' }), duracion };
+  } finally {
+    // Tras cancelar, el motor ya no existe: no hay nada que borrar.
+    if (!cancelado) for (const nombre of escritos) await ff.deleteFile(nombre).catch(() => undefined);
+  }
 }

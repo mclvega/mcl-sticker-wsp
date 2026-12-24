@@ -1,8 +1,9 @@
 import { app } from '../app';
 import { CALIDADES } from '../core/visual';
 import { compartir, descargar, puedeCompartir, URL_WHATSAPP_WEB } from '../media/compartir';
-import { exportar } from '../media/ffmpeg';
-import { barraInferior, cabecera, formatearPeso, tarjetaProgreso } from './comun';
+import { cancelar, ErrorCancelado, exportar } from '../media/ffmpeg';
+import { mostrarCarga } from './carga';
+import { barraInferior, cabecera, formatearPeso } from './comun';
 import { avisar, boton, h } from './dom';
 
 /*
@@ -12,19 +13,23 @@ import { avisar, boton, h } from './dom';
 
 /** Exportación en curso (sobrevive a redibujar la pantalla). */
 let enCurso: Promise<void> | null = null;
-let ultimoProgreso: [number, string] = [0, 'Preparando…'];
 let error: string | null = null;
-const oyentes = new Set<(f: number, t: string) => void>();
 
+/** Crea el video mostrando la pantalla de carga (con «Cancelar») hasta que termina. */
 function crearVideo(): void {
   if (enCurso) return;
   error = null;
-  ultimoProgreso = [0, 'Preparando…'];
   const proyecto = app.proyecto;
-  enCurso = exportar(proyecto, app.preferencias.calidad, (f, t) => {
-    ultimoProgreso = [f, t];
-    for (const o of oyentes) o(f, t);
-  })
+  let cancelando = false;
+  const carga = mostrarCarga('Preparando…', {
+    fraccion: 0,
+    ayuda: 'Todo se hace en tu teléfono: tus archivos no se suben a ningún lado. La primera vez se descarga el motor de video (unos 35 MB).',
+    cancelar: () => {
+      cancelando = true;
+      cancelar();
+    },
+  });
+  enCurso = exportar(proyecto, app.preferencias.calidad, (f, t) => carga.actualizar(f, t))
     .then(({ archivo, duracion }) => {
       // Si mientras tanto se empezó otro proyecto, este video ya no sirve.
       if (app.proyecto !== proyecto) return;
@@ -32,30 +37,23 @@ function crearVideo(): void {
       proyecto.resultado = { archivo, url: URL.createObjectURL(archivo), duracion };
     })
     .catch((e: unknown) => {
+      if (cancelando || e instanceof ErrorCancelado) return;
       console.error(e);
       error = 'No se pudo crear el video. Prueba con la calidad Ligera (⚙) o con otro GIF o audio.';
     })
     .finally(() => {
       enCurso = null;
-      if (app.actual === 'resultado') app.refrescar();
+      carga.cerrar();
+      if (cancelando) {
+        avisar('Se canceló la creación del video.');
+        if (app.actual === 'resultado') app.ir('audio');
+      } else if (app.actual === 'resultado') app.refrescar();
     });
 }
 
-function pantallaCreando(raiz: HTMLElement): () => void {
-  const progreso = tarjetaProgreso();
-  progreso.actualizar(...ultimoProgreso);
-  oyentes.add(progreso.actualizar);
-  raiz.append(
-    cabecera('resultado'),
-    h(
-      'section',
-      { class: 'seccion' },
-      h('h2', { class: 'subtitulo', text: '🎬 Creando tu video' }),
-      progreso.el,
-      h('p', { class: 'ayuda-texto', text: 'Todo se hace en tu teléfono: tus archivos no se suben a ningún lado. La primera vez se descarga el motor de video (unos 35 MB).' }),
-    ),
-  );
-  return () => oyentes.delete(progreso.actualizar);
+/** Detrás de la pantalla de carga queda el paso 3 con su cabecera. */
+function pantallaCreando(raiz: HTMLElement): void {
+  raiz.append(cabecera('resultado'), h('section', { class: 'seccion' }, h('h2', { class: 'subtitulo', text: '🎬 Creando tu video…' })));
 }
 
 function pantallaError(raiz: HTMLElement): () => void {
