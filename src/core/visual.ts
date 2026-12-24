@@ -311,11 +311,15 @@ export function argsExportar(p: PedidoExportar): string[] {
     }
   }
 
-  // Audio: el tramo elegido, con volumen y fundidos.
+  // Audio: el tramo elegido, con velocidad, volumen y fundidos.
   const indiceAudio = entradas.filter((a) => a === '-i').length;
-  entradas.push('-ss', num(p.recorte.inicio), '-t', num(Math.min(largo(p.recorte), duracion)), '-i', p.audio);
+  // Se lee el pedazo del audio original que llena el video a esa velocidad.
+  const velocidad = opciones.velocidad || 1;
+  entradas.push('-ss', num(p.recorte.inicio), '-t', num(Math.min(largo(p.recorte), duracion * velocidad)), '-i', p.audio);
   const f = fundidos(opciones, duracion);
   const audio = [`aresample=44100`];
+  // atempo cambia la velocidad sin cambiar el tono; los fundidos van después, sobre la duración final.
+  if (velocidad !== 1) audio.push(`atempo=${num(velocidad)}`);
   if (opciones.volumen !== 100) audio.push(`volume=${num(opciones.volumen / 100)}`);
   if (f.entrada > 0) audio.push(`afade=t=in:st=0:d=${num(f.entrada)}`);
   if (f.salida > 0) audio.push(`afade=t=out:st=${num(duracion - f.salida)}:d=${num(f.salida)}`);

@@ -199,4 +199,24 @@ describe('argsExportar', () => {
   it('sin visuales, error', () => {
     expect(() => argsExportar({ ...base, visuales: [] })).toThrow();
   });
+
+  it('velocidad: atempo y el -t del audio es duración × velocidad', () => {
+    const rapido = argsExportar({ ...base, visuales: [g], recorte: { inicio: 2, fin: 10 }, opciones: { ...base.opciones, velocidad: 2 } });
+    const t = rapido.join(' ');
+    expect(t).toContain('atempo=2');
+    expect(t).toContain('-ss 2 -t 8 -i audio.mp3');
+    expect(rapido[rapido.lastIndexOf('-t') + 1]).toBe('4');
+    const lento = argsExportar({ ...base, visuales: [g], recorte: { inicio: 0, fin: 3 }, opciones: { ...base.opciones, velocidad: 0.5 } }).join(' ');
+    expect(lento).toContain('atempo=0.5');
+    expect(lento).toContain('-ss 0 -t 3 -i audio.mp3');
+  });
+
+  it('a 1× no se agrega atempo', () => {
+    expect(argsExportar({ ...base, visuales: [g] }).join(' ')).not.toContain('atempo');
+  });
+
+  it('los fundidos usan la duración final (ya con la velocidad)', () => {
+    const a = argsExportar({ ...base, visuales: [g], recorte: { inicio: 0, fin: 8 }, opciones: { ...base.opciones, velocidad: 2, fundidoSalida: 1 } }).join(' ');
+    expect(a).toContain('atempo=2,afade=t=out:st=3:d=1');
+  });
 });

@@ -10,6 +10,7 @@ import {
   picos,
   recorteInicial,
   redondear,
+  VELOCIDADES,
   VOLUMEN,
   type OpcionesEdicion,
   type Recorte,
@@ -26,7 +27,7 @@ import { abrirModal, avisar, boton, h } from './dom';
  * - Fuente: subir un audio (o un video, del que se toma el sonido), grabar con el micrófono
  *   o usar el sonido del propio video elegido en el paso 1.
  * - Recortador: forma de onda con dos asas, campos con décimas, ajuste fino y «Acercar».
- * - Opciones: volumen, fundidos, duración, ajuste, fondo, zoom y secuencia.
+ * - Opciones: volumen, velocidad (con el mismo tono), fundidos, duración, ajuste, fondo, zoom y secuencia.
  */
 
 const MAXIMO_AUDIO = 100 * 1024 * 1024;
@@ -234,7 +235,7 @@ function recortador(audio: AudioElegido, alCambiar: () => void): HTMLElement {
       const d = Math.max(-r.inicio, Math.min(total - r.fin, t - arrastre.t0));
       p.recorte = { inicio: redondear(r.inicio + d), fin: redondear(r.inicio + d + (r.fin - r.inicio)) };
     } else {
-      p.recorte = limitarRecorte({ ...p.recorte, [arrastre.modo]: t }, total, arrastre.modo);
+      p.recorte = limitarRecorte({ ...p.recorte, [arrastre.modo]: t }, total, arrastre.modo, p.opciones.velocidad);
     }
     dibujar();
     alCambiar();
@@ -269,7 +270,7 @@ function campoTiempo(etiqueta: string, extremo: 'inicio' | 'fin', alCambiar: () 
   const total = () => p.audio?.buffer.duration ?? 0;
   const entrada = h('input', { class: 'campo campo-tiempo', type: 'number', inputmode: 'decimal', step: '0.1', min: '0', 'aria-label': `${etiqueta} (segundos)` }) as HTMLInputElement;
   const fijar = (t: number) => {
-    p.recorte = limitarRecorte({ ...p.recorte, [extremo]: t }, total(), extremo);
+    p.recorte = limitarRecorte({ ...p.recorte, [extremo]: t }, total(), extremo, p.opciones.velocidad);
     alCambiar();
   };
   entrada.addEventListener('change', () => fijar(Number(entrada.value.replace(',', '.'))));
@@ -317,6 +318,31 @@ function panelOpciones(alCambiar: () => void): HTMLElement {
     { class: 'opciones' },
     h('h2', { class: 'subtitulo', text: '⚙ Opciones' }),
     h('label', { class: 'opcion opcion-ancha' }, h('span', { class: 'etiqueta-chica' }, '🔊 Volumen ', volumenTexto), volumen),
+    h(
+      'div',
+      { class: 'opcion opcion-ancha' },
+      h('span', { class: 'etiqueta-chica', text: '⏩ Velocidad (la voz mantiene su tono)' }),
+      h(
+        'div',
+        { class: 'segmentado segmentado-velocidad', role: 'radiogroup', 'aria-label': 'Velocidad del audio' },
+        ...VELOCIDADES.map((v) =>
+          h('button', {
+            type: 'button',
+            role: 'radio',
+            'aria-checked': String(v === o.velocidad),
+            text: `${String(v).replace('.', ',')}×`,
+            onclick: (ev: MouseEvent) => {
+              if (p.opciones.velocidad === v) return;
+              const b = ev.currentTarget as HTMLElement;
+              for (const otro of b.parentElement!.children) otro.setAttribute('aria-checked', String(otro === b));
+              // A otra velocidad cabe otro largo de audio en los 60 s de video: se ajusta el tramo.
+              if (p.audio) p.recorte = limitarRecorte(p.recorte, p.audio.buffer.duration, 'inicio', v);
+              cambiar({ velocidad: v });
+            },
+          }),
+        ),
+      ),
+    ),
     h(
       'div',
       { class: 'grilla-opciones' },
@@ -376,7 +402,8 @@ export function pantallaAudio(raiz: HTMLElement): () => void {
     for (const c of campos) c.refrescar();
     elRecortador?.dibujar();
     const d = duracionDelVideo();
-    resumen.textContent = `Tramo: ${formatearTiempo(p.recorte.inicio)} → ${formatearTiempo(p.recorte.fin)} · el video durará ${String(d).replace('.', ',')} s`;
+    const v = p.opciones.velocidad;
+    resumen.textContent = `Tramo: ${formatearTiempo(p.recorte.inicio)} → ${formatearTiempo(p.recorte.fin)}${v !== 1 ? ` · a ${String(v).replace('.', ',')}×` : ''} · el video durará ${String(d).replace('.', ',')} s`;
     if (reproduccion) {
       detenerReproduccion();
       pintarEscuchar();
@@ -414,7 +441,7 @@ export function pantallaAudio(raiz: HTMLElement): () => void {
         return;
       }
       reiniciarVista();
-      reproduccion = escucharTramo(audio.buffer, p.recorte, duracionDelVideo(), p.opciones, () => {
+      reproduccion = escucharTramo(audio.archivo, p.recorte, duracionDelVideo(), p.opciones, () => {
         reproduccion = null;
         cancelAnimationFrame(cuadro);
         pintarEscuchar();

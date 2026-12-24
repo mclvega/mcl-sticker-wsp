@@ -7,6 +7,7 @@ import {
   fundidos,
   largo,
   limitarRecorte,
+  maximoTramo,
   normalizarOpciones,
   opcionesPorDefecto,
   picos,
@@ -109,5 +110,32 @@ describe('picos', () => {
   it('silencio o vacío: ceros', () => {
     expect(picos(new Float32Array(10), 3)).toEqual([0, 0, 0]);
     expect(picos(new Float32Array(0), 2)).toEqual([0, 0]);
+  });
+});
+
+describe('velocidad', () => {
+  const op = opcionesPorDefecto();
+  it('por defecto 1 y solo valores de la lista', () => {
+    expect(op.velocidad).toBe(1);
+    expect(normalizarOpciones({ velocidad: 1.5 }).velocidad).toBe(1.5);
+    expect(normalizarOpciones({ velocidad: 3 }).velocidad).toBe(1);
+    expect(normalizarOpciones({ velocidad: 1.1 }).velocidad).toBe(1);
+  });
+  it('el video dura el tramo dividido por la velocidad', () => {
+    expect(duracionFinal({ inicio: 0, fin: 8 }, { ...op, velocidad: 2 }, null)).toBe(4);
+    expect(duracionFinal({ inicio: 0, fin: 2 }, { ...op, velocidad: 0.5 }, null)).toBe(4);
+    expect(duracionFinal({ inicio: 0, fin: 90 }, { ...op, velocidad: 2 }, null)).toBe(45);
+  });
+  it('nunca pasa de 60 s de video', () => {
+    expect(duracionFinal({ inicio: 0, fin: 50 }, { ...op, velocidad: 0.5 }, null)).toBe(DURACION_MAXIMA);
+  });
+  it('el tramo máximo depende de la velocidad', () => {
+    expect(maximoTramo(2)).toBe(120);
+    expect(maximoTramo(0.5)).toBe(30);
+    expect(limitarRecorte({ inicio: 0, fin: 200 }, 300, 'inicio', 2)).toEqual({ inicio: 0, fin: 120 });
+    expect(limitarRecorte({ inicio: 10, fin: 100 }, 300, 'inicio', 0.5)).toEqual({ inicio: 10, fin: 40 });
+  });
+  it('según el GIF también con velocidad', () => {
+    expect(duracionFinal({ inicio: 0, fin: 10 }, { ...op, velocidad: 2, duracionSegun: 'visual' }, 1.5)).toBe(1.5);
   });
 });

@@ -98,6 +98,8 @@ function pruebas() {
     ['Video con su propio audio', () => argsExportar({ visuales: [clip], audio: 'clip.mp4', recorte: { inicio: 0, fin: 2 }, opciones: opcionesPorDefecto(), calidad: 'ligera', salida: 'salida.mp4' }), 2, [480, 480]],
     ['Secuencia repartida con fundido', () => pedido([foto, sticker, gif]), 4, [480, 360]],
     ['Secuencia de 1,5 s por imagen, con corte, repetida', () => pedido([foto, sticker], { segundosPorImagen: 1.5, transicion: 'corte' }), 4, [480, 360]],
+    ['Audio a 2× (8 s de audio → 4 s)', () => pedido([gif], { velocidad: 2 }, { inicio: 1, fin: 9 }), 4, [480, 360]],
+    ['Audio a 0,5× (2 s de audio → 4 s)', () => pedido([gif], { velocidad: 0.5, fundidoSalida: 1 }, { inicio: 1, fin: 3 }), 4, [480, 360]],
   ];
 
   // PRUEBA_CASO=texto corre solo los casos cuyo nombre lo contiene.

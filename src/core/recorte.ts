@@ -37,11 +37,15 @@ export interface OpcionesEdicion {
   /** Segundos por imagen en una secuencia; 0 = repartir el audio entre todas. */
   segundosPorImagen: number;
   transicion: Transicion;
+  /** Velocidad del audio (1 = normal); se mantiene el tono. Ver VELOCIDADES. */
+  velocidad: number;
 }
 
 export const VOLUMEN = { min: 0, max: 200, paso: 10 } as const;
 export const FUNDIDO_MAXIMO = 5;
 export const SEGUNDOS_POR_IMAGEN = { min: 0.5, max: 10 } as const;
+/** Velocidades que se pueden elegir (atempo de ffmpeg admite de 0,5 a 2 en un solo paso). */
+export const VELOCIDADES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 export function opcionesPorDefecto(): OpcionesEdicion {
   return {
@@ -54,6 +58,7 @@ export function opcionesPorDefecto(): OpcionesEdicion {
     zoom: true,
     segundosPorImagen: 0,
     transicion: 'fundido',
+    velocidad: 1,
   };
 }
 
@@ -78,6 +83,7 @@ export function normalizarOpciones(entrada: unknown): OpcionesEdicion {
     zoom: typeof e.zoom === 'boolean' ? e.zoom : d.zoom,
     segundosPorImagen: spi <= 0 ? 0 : redondear(entre(spi, SEGUNDOS_POR_IMAGEN.min, SEGUNDOS_POR_IMAGEN.max)),
     transicion: e.transicion === 'corte' ? 'corte' : 'fundido',
+    velocidad: (VELOCIDADES as readonly number[]).includes(e.velocidad as number) ? (e.velocidad as number) : 1,
   };
 }
 
@@ -87,23 +93,29 @@ export function recorteInicial(duracionAudio: number): Recorte {
 }
 
 /**
- * Deja el tramo dentro del audio, con al menos DURACION_MINIMA y como mucho DURACION_MAXIMA.
- * `mover` indica qué extremo se acaba de tocar, para conservarlo y ajustar el otro.
+ * Deja el tramo dentro del audio, con al menos DURACION_MINIMA y como mucho lo que llena
+ * DURACION_MAXIMA de video a esa velocidad (a 2× caben 120 s de audio; a 0,5×, 30 s).
+ * El tramo va en segundos del audio original. `mover` indica qué extremo se acaba de tocar,
+ * para conservarlo y ajustar el otro.
  */
-export function limitarRecorte(r: Recorte, duracionAudio: number, mover: 'inicio' | 'fin' = 'fin'): Recorte {
+export function limitarRecorte(r: Recorte, duracionAudio: number, mover: 'inicio' | 'fin' = 'fin', velocidad = 1): Recorte {
+  const maximo = maximoTramo(velocidad);
   const total = Math.max(0, duracionAudio);
   if (total <= DURACION_MINIMA) return { inicio: 0, fin: redondear(total) };
   let inicio = entre(numero(r.inicio, 0), 0, total - DURACION_MINIMA);
   let fin = entre(numero(r.fin, total), DURACION_MINIMA, total);
   if (mover === 'inicio') {
-    fin = entre(fin, inicio + DURACION_MINIMA, Math.min(total, inicio + DURACION_MAXIMA));
+    fin = entre(fin, inicio + DURACION_MINIMA, Math.min(total, inicio + maximo));
   } else {
-    inicio = entre(inicio, Math.max(0, fin - DURACION_MAXIMA), fin - DURACION_MINIMA);
+    inicio = entre(inicio, Math.max(0, fin - maximo), fin - DURACION_MINIMA);
   }
   return { inicio: redondear(inicio), fin: redondear(fin) };
 }
 
 export const largo = (r: Recorte) => redondear(r.fin - r.inicio);
+
+/** Segundos del audio original que caben en el video más largo a esa velocidad. */
+export const maximoTramo = (velocidad = 1) => redondear(DURACION_MAXIMA * velocidad);
 
 /**
  * Duración final del video.
@@ -111,7 +123,8 @@ export const largo = (r: Recorte) => redondear(r.fin - r.inicio);
  * - GIF o video: el tramo de audio; con «según el GIF», lo que dura una vuelta del GIF si es más corta.
  */
 export function duracionFinal(recorte: Recorte, opciones: OpcionesEdicion, duracionVisual: number | null): number {
-  const tramo = Math.min(largo(recorte), DURACION_MAXIMA);
+  // El tramo acelerado o ralentizado dura largo / velocidad.
+  const tramo = Math.min(largo(recorte) / (opciones.velocidad || 1), DURACION_MAXIMA);
   if (opciones.duracionSegun === 'visual' && duracionVisual && duracionVisual > 0) {
     return redondear(Math.max(DURACION_MINIMA, Math.min(tramo, duracionVisual)));
   }

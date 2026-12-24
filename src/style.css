@@ -328,6 +328,13 @@ select {
   border-left: 2px solid var(--borde);
 }
 
+/* Seis velocidades: en pantallas angostas el texto se achica para que quepan en una fila. */
+.segmentado-velocidad button {
+  padding: 4px 2px;
+  font-size: clamp(0.75rem, 3.4vw, 0.95rem);
+  font-variant-numeric: tabular-nums;
+}
+
 .segmentado [aria-selected='true'],
 .segmentado [aria-checked='true'] {
   background: var(--primario);

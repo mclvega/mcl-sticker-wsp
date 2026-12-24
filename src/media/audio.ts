@@ -52,44 +52,83 @@ export function tieneSonido(buffer: AudioBuffer): boolean {
 
 export interface Reproduccion {
   detener: () => void;
-  /** Segundo del audio que suena ahora (null si ya terminó). */
+  /** Segundo del audio original que suena ahora (null si ya terminó). */
   posicion: () => number | null;
 }
 
-/** Hace sonar el tramo con el volumen y los fundidos elegidos (lo mismo que tendrá el video). */
-export function escucharTramo(buffer: AudioBuffer, recorte: Recorte, duracion: number, opciones: OpcionesEdicion, alTerminar: () => void): Reproduccion {
+/**
+ * Hace sonar el tramo con la velocidad, el volumen y los fundidos elegidos (lo mismo que tendrá el video).
+ * Se usa un <audio> con `preservesPitch`: a otra velocidad la voz mantiene su tono (como atempo en ffmpeg).
+ * `duracion` es lo que dura en el video, ya con la velocidad aplicada.
+ */
+export function escucharTramo(archivo: Blob, recorte: Recorte, duracion: number, opciones: OpcionesEdicion, alTerminar: () => void): Reproduccion {
   const ctx = contextoAudio();
-  const fuente = ctx.createBufferSource();
-  fuente.buffer = buffer;
+  const velocidad = opciones.velocidad || 1;
+  const fin = recorte.inicio + duracion * velocidad;
+  const url = URL.createObjectURL(archivo);
+  const el = new Audio();
+  el.preload = 'auto';
+  el.preservesPitch = true;
+  el.src = url;
+  const fuente = ctx.createMediaElementSource(el);
   const ganancia = ctx.createGain();
-  const volumen = opciones.volumen / 100;
-  const ahora = ctx.currentTime + 0.05;
-  const f = fundidos(opciones, duracion);
-  ganancia.gain.setValueAtTime(f.entrada > 0 ? 0 : volumen, ahora);
-  if (f.entrada > 0) ganancia.gain.linearRampToValueAtTime(volumen, ahora + f.entrada);
-  if (f.salida > 0) {
-    ganancia.gain.setValueAtTime(volumen, ahora + duracion - f.salida);
-    ganancia.gain.linearRampToValueAtTime(0, ahora + duracion);
-  }
   fuente.connect(ganancia).connect(ctx.destination);
-  fuente.start(ahora, recorte.inicio, duracion);
+  const volumen = opciones.volumen / 100;
+  ganancia.gain.value = 0;
+
   let activa = true;
-  fuente.onended = () => {
+  let cuadro = 0;
+  let reserva = 0;
+  const terminar = (avisar: boolean) => {
+    if (!activa) return;
     activa = false;
-    alTerminar();
+    cancelAnimationFrame(cuadro);
+    clearTimeout(reserva);
+    el.pause();
+    fuente.disconnect();
+    ganancia.disconnect();
+    el.removeAttribute('src');
+    el.load();
+    URL.revokeObjectURL(url);
+    if (avisar) alTerminar();
   };
-  return {
-    detener: () => {
-      if (!activa) return;
-      activa = false;
-      fuente.onended = null;
-      try {
-        fuente.stop();
-      } catch {
-        /* ya se había detenido */
-      }
+  const vigilar = () => {
+    if (!activa) return;
+    if (el.ended || el.currentTime >= fin) terminar(true);
+    else cuadro = requestAnimationFrame(vigilar);
+  };
+
+  el.addEventListener(
+    'loadedmetadata',
+    () => {
+      el.currentTime = recorte.inicio;
+      el.playbackRate = velocidad;
+      void el
+        .play()
+        .then(() => {
+          if (!activa) return;
+          // Los fundidos se programan desde que empieza a sonar, en tiempo real (ya con la velocidad).
+          const ahora = ctx.currentTime;
+          const f = fundidos(opciones, duracion);
+          ganancia.gain.setValueAtTime(f.entrada > 0 ? 0 : volumen, ahora);
+          if (f.entrada > 0) ganancia.gain.linearRampToValueAtTime(volumen, ahora + f.entrada);
+          if (f.salida > 0) {
+            ganancia.gain.setValueAtTime(volumen, ahora + duracion - f.salida);
+            ganancia.gain.linearRampToValueAtTime(0, ahora + duracion);
+          }
+          // Por si el navegador no avisa a tiempo del final del tramo.
+          reserva = window.setTimeout(() => terminar(true), duracion * 1000 + 400);
+          cuadro = requestAnimationFrame(vigilar);
+        })
+        .catch(() => terminar(true));
     },
-    posicion: () => (activa ? recorte.inicio + Math.max(0, ctx.currentTime - ahora) : null),
+    { once: true },
+  );
+  el.addEventListener('error', () => terminar(true), { once: true });
+
+  return {
+    detener: () => terminar(false),
+    posicion: () => (activa ? Math.max(recorte.inicio, el.currentTime) : null),
   };
 }
 
